@@ -4,7 +4,7 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <sys/un.h>
-#define SOCKET_PATH "/tmp/upper_socket"
+#define SOCKET_PATH "/tmp/socket"
 
 int main() 
 {
