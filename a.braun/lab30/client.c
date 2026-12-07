@@ -24,7 +24,7 @@ int main()
         close(client_fd);
         exit(1);
     }
-    printf("Подключено. Отправляем текст:\n%s\n", text);
+    printf("Клиент подключен. Отправляем текст:\n%s\n", text);
     write(client_fd, text, strlen(text));
     close(client_fd);
     printf("Клиент завершил работу.\n");

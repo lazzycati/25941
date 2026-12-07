@@ -39,7 +39,7 @@ int main()
         close(server_fd);
         exit(1);
     }
-    printf("Клиент подключён.\n");
+    printf("Полученный текст от клиента:\n");
     while ((bytes_read = read(client_fd, buffer, sizeof(buffer))) > 0) {
         for (ssize_t i = 0; i < bytes_read; i++) {
             buffer[i] = toupper((unsigned char)buffer[i]);
