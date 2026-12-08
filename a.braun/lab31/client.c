@@ -7,7 +7,7 @@
 #include <sys/un.h>
 
 #define SOCKET_PATH "/tmp/upper_socket2"
-#define CHUNK_SIZE 4096
+#define CHUNK_SIZE 1024
 
 int main(int argc, char *argv[])
 {
