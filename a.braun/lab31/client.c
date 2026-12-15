@@ -2,66 +2,80 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <fcntl.h>
+#include <time.h>
+#include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 
-#define SOCKET_PATH "/tmp/upper_socket2"
-#define CHUNK_SIZE 1024
+#define SOCKET_PATH "/tmp/upper_socket_a_braun_25941"
+#define BUFFER_SIZE 64
 
-int main(int argc, char *argv[])
-{
-    int client_fd;
-    struct sockaddr_un addr;
-    const char *filename;
-    if (argc > 1)
-        filename = argv[1];
-    else {
-        fprintf(stderr, "Использование: %s <файл>\n", argv[0]);
-        exit(1);
+static double now_sec(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
+int main(int argc, char *argv[]) {
+    int sock_fd;
+    struct sockaddr_un server_addr;
+    char buffer[BUFFER_SIZE];
+    FILE *fp;
+    size_t nread;
+    double t0, t1;
+
+    if (argc < 2) {
+        fprintf(stderr, "Использование: %s <файл_с_текстом>\n", argv[0]);
+        exit(EXIT_FAILURE);
     }
-    int file_fd = open(filename, O_RDONLY);
-    if (file_fd == -1) {
-        perror("open");
-        exit(1);
+
+    fp = fopen(argv[1], "r");
+    if (fp == NULL) {
+        perror("fopen");
+        exit(EXIT_FAILURE);
     }
-    client_fd = socket(AF_UNIX, SOCK_STREAM, 0);
-    if (client_fd == -1) {
+
+    if ((sock_fd = socket(AF_UNIX, SOCK_STREAM, 0)) == -1) {
         perror("socket");
-        close(file_fd);
-        exit(1);
+        fclose(fp);
+        exit(EXIT_FAILURE);
     }
-    memset(&addr, 0, sizeof(addr));
-    addr.sun_family = AF_UNIX;
-    strncpy(addr.sun_path, SOCKET_PATH, sizeof(addr.sun_path) - 1);
-    if (connect(client_fd, (struct sockaddr *)&addr, sizeof(addr)) == -1) {
+
+    memset(&server_addr, 0, sizeof(server_addr));
+    server_addr.sun_family = AF_UNIX;
+    strncpy(server_addr.sun_path, SOCKET_PATH, sizeof(server_addr.sun_path) - 1);
+
+    t0 = now_sec();
+
+    if (connect(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) == -1) {
         perror("connect");
-        close(client_fd);
-        close(file_fd);
-        exit(1);
+        close(sock_fd);
+        fclose(fp);
+        exit(EXIT_FAILURE);
     }
-    printf("[КЛИЕНТ pid=%d] Подключён. Отправляю файл \"%s\"\n", getpid(), filename);
-    fflush(stdout);
-    char buffer[CHUNK_SIZE];
-    ssize_t n;
-    size_t total_sent = 0;
-    while ((n = read(file_fd, buffer, sizeof(buffer))) > 0) {
-        size_t sent = 0;
-        while (sent < (size_t)n) {
-            ssize_t w = write(client_fd, buffer + sent, n - sent);
+
+    while ((nread = fread(buffer, 1, BUFFER_SIZE, fp)) > 0) {
+        size_t written = 0;
+        while (written < nread) {
+            ssize_t w = write(sock_fd, buffer + written, nread - written);
             if (w == -1) {
                 perror("write");
-                close(client_fd);
-                close(file_fd);
-                exit(1);
+                close(sock_fd);
+                fclose(fp);
+                exit(EXIT_FAILURE);
             }
-            sent += w;
+            written += w;
         }
-        total_sent += n;
     }
-    printf("[КЛИЕНТ pid=%d] Отправлено %zu байт, закрываю соединение.\n", getpid(), total_sent);
-    fflush(stdout);
-    close(client_fd);
-    close(file_fd);
+
+    if (ferror(fp)) {
+        perror("fread");
+    }
+
+    fclose(fp);
+    close(sock_fd);
+
+    t1 = now_sec();
+    printf("[client %s] время: %.6f сек\n", argv[1], t1 - t0);
     return 0;
 }
